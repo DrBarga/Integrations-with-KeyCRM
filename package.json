@@ -1,0 +1,32 @@
+{
+  "name": "keycrm-integration",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "start": "node dist/index.js",
+    "build": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "lint": "eslint \"src/**/*.ts\" \"tests/**/*.ts\"",
+    "sync:products": "tsx src/cli.ts sync-products",
+    "sync:stocks": "tsx src/cli.ts sync-stocks",
+    "sync:orders": "tsx src/cli.ts sync-orders"
+  },
+  "dependencies": {
+    "@fastify/helmet": "^13.0.2",
+    "dotenv": "^17.2.3",
+    "fastify": "^5.6.2",
+    "pino": "^10.1.0",
+    "zod": "^4.1.12"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.1",
+    "@types/node": "^24.10.1",
+    "eslint": "^9.39.1",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.46.4",
+    "vitest": "^4.0.8"
+  }
+}

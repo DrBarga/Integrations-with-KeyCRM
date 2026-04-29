@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.env
+data/
+logs/
+_video_frames/
+_keycrm_docs.html
+_keycrm_openapi.yml
+_site_api_docs.html
+_site_swagger_init.js
+_site_openapi.json
