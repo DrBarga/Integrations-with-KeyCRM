@@ -201,6 +201,11 @@ export class SiteClient {
     return orders;
   }
 
+  async getOrderById(orderId: string): Promise<SiteOrder | null> {
+    const detail = await this.http.get<AdminOrderDetail>(`${this.paths.ordersPath}/${encodeURIComponent(orderId)}`);
+    return detail.item ? mapAdminOrder(detail.item) : null;
+  }
+
   async markOrderSynced(siteOrderId: string, keycrmOrderId: number): Promise<void> {
     if (!this.paths.orderSyncPath) {
       return;

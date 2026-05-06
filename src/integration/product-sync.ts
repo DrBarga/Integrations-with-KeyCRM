@@ -27,21 +27,32 @@ export class ProductSyncService {
     );
 
     const missingInKeycrm = uniqueSkus.filter((sku) => !offerBySku.has(sku)).sort();
-    const state = await this.stateStore.getState();
-    state.productSkuToKeycrmOfferId = {};
+    const matched = await this.stateStore.withStateLock(async (state, transaction) => {
+      state.productSkuToKeycrmOfferId = {};
 
-    for (const sku of uniqueSkus) {
-      const offerId = offerBySku.get(sku);
-      if (offerId) {
-        state.productSkuToKeycrmOfferId[sku] = offerId;
+      for (const sku of uniqueSkus) {
+        const offerId = offerBySku.get(sku);
+        if (offerId) {
+          state.productSkuToKeycrmOfferId[sku] = offerId;
+        }
       }
-    }
 
-    await this.stateStore.saveState(state);
-    this.logger.info({ matched: Object.keys(state.productSkuToKeycrmOfferId).length, missingInKeycrm, duplicates }, "product mapping synced");
+      await transaction.appendJournal({
+        type: "product.mapping.synced",
+        details: {
+          matched: Object.keys(state.productSkuToKeycrmOfferId).length,
+          missingCount: missingInKeycrm.length,
+          duplicateCount: duplicates.length
+        }
+      });
+      await transaction.save(state);
+      return Object.keys(state.productSkuToKeycrmOfferId).length;
+    });
+
+    this.logger.info({ matched, missingInKeycrm, duplicates }, "product mapping synced");
 
     return {
-      matched: Object.keys(state.productSkuToKeycrmOfferId).length,
+      matched,
       missingInKeycrm,
       duplicates
     };

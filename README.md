@@ -27,6 +27,9 @@ npm install
 copy .env.example .env
 npm run dev
 ```
+
+The `.env` file contains local secrets and must not be committed. The KeyCRM token should be placed in `KEYCRM_API_TOKEN` without the `Bearer` prefix.
+
 Main environment values:
 
 ```env
@@ -116,7 +119,7 @@ I did not run write operations against real data during local verification, beca
 
 ## Order Sync
 
-Site orders are sent to KeyCRM with "source_uuid" equal to the site order id. This is the main idempotency key.
+Site orders are sent to KeyCRM with `source_uuid` equal to the site order id. This is the main idempotency key.
 
 The service also stores a local mapping:
 
@@ -126,7 +129,35 @@ siteOrderId > keycrmOrderId
 
 If the same order is processed again, the service updates the existing KeyCRM order instead of creating a duplicate. The update includes status, delivery details, comments, and a short payment snapshot.
 
-If KeyCRM is temporarily unavailable, the failed order id stays in `failedOrderIds` inside `STATE_FILE`, so the next run can retry it.
+The order sync is intentionally defensive:
+
+- it checks the local state first;
+- then it checks KeyCRM by `source_uuid`;
+- after creating an order in KeyCRM, it saves the KeyCRM id immediately;
+- if a follow-up step fails, the next run updates the already-created order instead of creating a new one.
+
+## State And Recovery
+
+The local state file is small, but it is important. It stores product mappings, order mappings, failed order ids, and the last order sync cursor.
+
+I made the state handling safer in four ways:
+
+- state writes are protected by a lock file, so two local processes cannot overwrite each other;
+- writes are atomic: the service writes a temp file first, then replaces the state file;
+- before replacing the state file, the previous version is copied to a `.bak` file;
+- order/product sync events are written to a JSONL journal next to the state file.
+
+The generated files look like this:
+
+```text
+data/integration-state.json
+data/integration-state.json.bak
+data/integration-state.json.journal.jsonl
+```
+
+If the state file is ever corrupted, the service preserves the bad file as `.corrupt-<timestamp>` and falls back to the backup if it can.
+
+Failed orders are not only stored as ids. They are retried as real work: if an old failed order is no longer returned by the fresh date-based order list, the service loads it directly by id and processes it again.
 
 ## Reliability And Safety
 
@@ -139,6 +170,7 @@ I added the boring but important parts too:
 - temporary API errors are retried;
 - failed orders are kept for a later retry;
 - duplicate orders are avoided with `source_uuid` and local state;
+- state has locking, atomic writes, backup, and a journal;
 - write operations should only be run on approved test data.
 
 ## Final Acceptance Notes
